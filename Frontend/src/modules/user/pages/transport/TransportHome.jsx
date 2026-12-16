@@ -3,12 +3,37 @@ import { useNavigate } from 'react-router-dom';
 import { Truck, Bike, Package, Clock, MapPin, ChevronRight, Settings, Smartphone, Home, Loader2, IndianRupee } from 'lucide-react';
 import { useTransport } from '../../context/TransportContext';
 import { transportService } from '../../../../services/transportService';
+import MobileHeader from '../../components/MobileHeader';
 
 const TransportHome = () => {
   const navigate = useNavigate();
   const { updateActiveBooking } = useTransport();
   const [vehicles, setVehicles] = useState([]);
   const [loadingVehicles, setLoadingVehicles] = useState(true);
+
+  const [searchQuery, setSearchQuery] = useState('');
+  const [isListening, setIsListening] = useState(false);
+
+  const query = searchQuery.trim().toLowerCase();
+  const isSearching = Boolean(query);
+  const visibleVehicles = isSearching
+    ? vehicles.filter((v) => v.name.toLowerCase().includes(query))
+    : vehicles.slice(0, 4);
+
+  const handleMicClick = () => {
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SpeechRecognition) {
+      alert('Voice search is not supported in this browser. Try Chrome.');
+      return;
+    }
+    const recognition = new SpeechRecognition();
+    recognition.lang = 'en-IN';
+    recognition.onstart = () => setIsListening(true);
+    recognition.onend = () => setIsListening(false);
+    recognition.onerror = () => setIsListening(false);
+    recognition.onresult = (e) => setSearchQuery(String(e.results?.[0]?.[0]?.transcript || '').replace(/[.?!]+$/, ''));
+    recognition.start();
+  };
 
   const quickCategories = [
     { id: 1, name: 'Furniture', icon: <Home size={24} className="text-blue-500" />, bg: 'bg-blue-50' },
@@ -48,28 +73,17 @@ const TransportHome = () => {
   return (
     <div className="w-full h-[100dvh] md:h-auto md:min-h-screen bg-[#f8fafc] font-sans text-slate-800 relative shadow-none flex flex-col px-0 md:px-5 md:py-6 overflow-hidden md:overflow-visible">
       
-      {/* Mobile Header */}
-      <header className="flex md:hidden justify-between items-center py-4 px-5 bg-white shadow-[0_2px_8px_rgba(0,0,0,0.02)] z-10 sticky top-0">
-        <h2 className="text-[18px] font-bold tracking-tight m-0 text-slate-900">Transport</h2>
-        <button
-          onClick={() => navigate('/orders', { state: { tab: 'transport' } })}
-          title="Past Transport Bookings"
-          className="w-9 h-9 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-600 flex items-center justify-center cursor-pointer transition-colors border-none"
-        >
-          <Clock size={18} />
-        </button>
-      </header>
+      <MobileHeader
+        searchQuery={searchQuery}
+        onSearchChange={setSearchQuery}
+        searchPlaceholder="Search for vehicle..."
+        isListening={isListening}
+        onMicClick={handleMicClick}
+      />
 
       {/* Desktop Header */}
       <div className="hidden md:flex items-center justify-between mb-6">
         <div>
-          <div className="flex items-center gap-2 text-sm text-slate-500 mb-1">
-            <button onClick={() => navigate('/')} className="hover:text-emerald-700 font-medium cursor-pointer border-none bg-transparent">
-              Home
-            </button>
-            <span>/</span>
-            <span className="text-slate-800 font-bold">Transport</span>
-          </div>
           <h1 className="text-2xl md:text-3xl font-black text-slate-900 m-0">Logistics & Goods Transport</h1>
         </div>
         <button
@@ -83,24 +97,35 @@ const TransportHome = () => {
 
       <div className="flex-1 overflow-y-auto pb-[100px] md:pb-12 [&::-webkit-scrollbar]:hidden md:overflow-visible">
         
+        {!isSearching && (
+          <>
         {/* Hero Banner */}
-        <div className="px-5 md:px-0 pt-4 md:pt-0 pb-2 md:pb-6">
-          <div className="bg-gradient-to-br from-[#115e59] to-[#047857] rounded-[20px] md:rounded-3xl p-6 md:p-10 text-white relative overflow-hidden shadow-[0_8px_24px_rgba(4,120,87,0.2)]">
+        <div className="px-5 md:px-0 pb-2 md:pb-6">
+          <div className="bg-gradient-to-br from-[#115e59] to-[#047857] rounded-xl md:rounded-2xl p-4 md:p-8 text-white relative overflow-hidden shadow-[0_8px_24px_rgba(4,120,87,0.2)]">
             {/* Decorative circles */}
             <div className="absolute top-[-20px] right-[-20px] w-[120px] h-[120px] rounded-full border-[15px] border-white/10"></div>
             <div className="absolute bottom-[-30px] right-[40px] w-[80px] h-[80px] rounded-full border-[12px] border-white/10"></div>
             
             <div className="relative z-10">
-              <h1 className="text-[22px] md:text-3xl font-extrabold mb-1">Move Anything, Anywhere</h1>
-              <p className="text-[13px] md:text-base text-emerald-100 mb-5 max-w-[80%]">Reliable goods transport at your fingertips.</p>
+              <h1 className="text-[18px] md:text-3xl font-extrabold m-0 mb-1 leading-tight">Move Anything, Anywhere</h1>
+              <p className="text-[12px] md:text-base text-emerald-100 m-0 mb-3 md:mb-5">Reliable goods transport at your fingertips.</p>
               
-              <button 
-                className="bg-white text-[#047857] hover:bg-emerald-50 border-none rounded-xl py-3 px-6 text-[14px] font-bold cursor-pointer shadow-md transition-transform duration-200 active:scale-95 flex items-center gap-2"
-                onClick={() => navigate('/transport/location')}
-              >
-                <Truck size={18} />
-                Book Vehicle
-              </button>
+              <div className="flex items-center gap-4">
+                <button 
+                  className="bg-white text-[#047857] hover:bg-emerald-50 border-none rounded-lg py-2 px-4 text-[13px] font-bold cursor-pointer shadow-md transition-transform duration-200 active:scale-95 flex items-center gap-2"
+                  onClick={() => navigate('/transport/location')}
+                >
+                  <Truck size={16} />
+                  Book Vehicle
+                </button>
+                <button
+                  onClick={() => navigate('/orders', { state: { tab: 'transport' } })}
+                  className="md:hidden flex items-center gap-1.5 bg-transparent border-none p-0 text-[12px] font-bold text-emerald-50 underline cursor-pointer"
+                >
+                  <Clock size={14} />
+                  Past Bookings
+                </button>
+              </div>
             </div>
           </div>
         </div>
@@ -143,10 +168,13 @@ const TransportHome = () => {
           </div>
         </div>
 
+          </>
+        )}
+
         {/* Dynamic Popular Vehicles from Backend */}
         <div className="px-5 md:px-0 mb-6">
           <div className="mb-3 md:mb-4 flex items-center justify-between">
-             <h3 className="text-[15px] md:text-lg font-bold text-slate-800 m-0">Available Vehicles</h3>
+             <h3 className="text-[15px] md:text-lg font-bold text-slate-800 m-0">{isSearching ? 'Search Results' : 'Available Vehicles'}</h3>
              <span className="text-[11px] md:text-xs font-bold text-[#047857] bg-emerald-50 px-2.5 py-1 rounded-full">Live Fleet</span>
           </div>
           
@@ -155,9 +183,11 @@ const TransportHome = () => {
               <Loader2 size={20} className="animate-spin text-[#047857]" />
               <span className="text-[13px]">Loading fleet types…</span>
             </div>
+          ) : isSearching && visibleVehicles.length === 0 ? (
+            <p className="text-center py-8 m-0 text-[13px] text-slate-500">No vehicles found for "{searchQuery.trim()}"</p>
           ) : (
             <div className="grid grid-cols-2 md:grid-cols-4 gap-2.5 md:gap-4">
-              {vehicles.slice(0, 4).map((vehicle) => (
+              {visibleVehicles.map((vehicle) => (
                 <div 
                   key={vehicle._id} 
                   className="bg-white rounded-xl md:rounded-2xl p-3 md:p-4 shadow-2xs border border-slate-100 flex flex-col cursor-pointer hover:border-emerald-300 hover:shadow-md transition-all active:scale-[0.98]"

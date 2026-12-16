@@ -12,7 +12,6 @@ import {
   Package, 
   LayoutGrid, 
   Store, 
-  Home as HomeIcon,
   LogOut,
   X,
   Mic
@@ -73,7 +72,7 @@ const UserDesktopHeader = () => {
           setSearchQuery(transcript);
           setSpeechToast('');
           setIsListening(false);
-          navigate(`/?q=${encodeURIComponent(transcript.trim())}`);
+          navigate(`/shop?q=${encodeURIComponent(transcript.trim())}`);
         }
       };
 
@@ -116,9 +115,9 @@ const UserDesktopHeader = () => {
   const handleSearchSubmit = (e) => {
     e.preventDefault();
     if (searchQuery.trim()) {
-      navigate(`/?q=${encodeURIComponent(searchQuery.trim())}`);
+      navigate(`/shop?q=${encodeURIComponent(searchQuery.trim())}`);
     } else {
-      navigate('/');
+      navigate('/shop');
     }
   };
 
@@ -152,10 +151,10 @@ const UserDesktopHeader = () => {
   ).toUpperCase();
 
   const navLinks = [
-    { label: 'Home', path: '/', icon: HomeIcon },
+    { label: 'Transport', path: '/', icon: Truck },
     { label: 'Categories', path: '/categories', icon: LayoutGrid },
     { label: 'Stores', path: '/sellers', icon: Store },
-    { label: 'Transport', path: '/transport', icon: Truck },
+    { label: 'Shop', path: '/shop', icon: Store },
     { label: 'Orders', path: '/orders', icon: Package },
   ];
 

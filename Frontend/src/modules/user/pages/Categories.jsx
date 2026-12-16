@@ -531,10 +531,10 @@ const Categories = () => {
                 ) : null}
                 
                 <button 
-                  onClick={() => navigate('/')}
+                  onClick={() => navigate('/shop')}
                   className="px-5 py-2.5 rounded-xl bg-slate-100 text-slate-700 font-bold text-xs cursor-pointer border-none hover:bg-slate-200 transition-all"
                 >
-                  Go to Home
+                  Go to Shop
                 </button>
               </div>
             </div>

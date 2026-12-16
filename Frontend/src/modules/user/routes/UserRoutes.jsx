@@ -68,7 +68,9 @@ const UserRoutes = () => {
       <Suspense fallback={<PageSkeleton />}>
         <Routes>
           {/* Public Browsing Routes (Accessible to Guests) */}
-          <Route path="/" element={<Home />} />
+          <Route path="/" element={<TransportHome />} />
+          <Route path="/shop" element={<Home />} />
+          <Route path="/transport" element={<Navigate to="/" replace />} />
           <Route path="/categories" element={<Categories />} />
           <Route path="/sellers" element={<AllSellers />} />
           <Route path="/store/:sellerId" element={<SellerStore />} />
@@ -99,7 +101,6 @@ const UserRoutes = () => {
             <Route path="/wallet" element={<Wallet />} />
             
             {/* Transport Routes */}
-            <Route path="/transport" element={<TransportHome />} />
             <Route path="/transport/register" element={<TransportRegistration />} />
             <Route path="/transport/location" element={<LocationSelection />} />
             <Route path="/transport/goods" element={<GoodsDetails />} />

@@ -62,7 +62,7 @@ const TransportRegistration = () => {
         city: formData.city.trim(),
       });
       localStorage.setItem('shippnex_transport_registered', 'true');
-      navigate('/transport');
+      navigate('/');
     } catch (err) {
       console.error('Registration save error:', err);
       setErrorMsg(err?.message || 'Failed to update profile. Please try again.');
@@ -188,7 +188,7 @@ const TransportRegistration = () => {
 
         <div className="mt-4 text-center">
           <button
-            onClick={() => navigate('/transport')}
+            onClick={() => navigate('/')}
             className="text-xs font-semibold text-slate-400 hover:text-[#1e2b4f] transition-colors cursor-pointer bg-transparent border-none"
           >
             Skip to Transport Home ➔

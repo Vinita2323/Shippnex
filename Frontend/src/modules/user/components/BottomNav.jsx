@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
-import { Home as HomeIcon, LayoutGrid, ShoppingCart, ClipboardList, User, Truck } from 'lucide-react';
+import { Store, LayoutGrid, ShoppingCart, ClipboardList, User, Truck } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 
 const BottomNav = () => {
@@ -24,8 +24,8 @@ const BottomNav = () => {
         className={`flex flex-col items-center gap-1 cursor-pointer relative transition-colors duration-200 ${currentPath === '/' ? 'text-[#ff5500]' : 'text-slate-400'}`}
         onClick={() => navigate('/')}
       >
-        <HomeIcon size={24} />
-        <span className="text-[10px] font-semibold">Home</span>
+        <Truck size={24} />
+        <span className="text-[10px] font-semibold">Transport</span>
       </div>
       <div 
         className={`flex flex-col items-center gap-1 cursor-pointer relative transition-colors duration-200 ${currentPath === '/categories' ? 'text-[#ff5500]' : 'text-slate-400'}`}
@@ -54,11 +54,11 @@ const BottomNav = () => {
         <span className="text-[10px] font-semibold">Orders</span>
       </div>
       <div 
-        className={`flex flex-col items-center gap-1 cursor-pointer relative transition-colors duration-200 ${currentPath === '/transport' ? 'text-[#ff5500]' : 'text-slate-400'}`}
-        onClick={() => navigate('/transport')}
+        className={`flex flex-col items-center gap-1 cursor-pointer relative transition-colors duration-200 ${currentPath === '/shop' ? 'text-[#ff5500]' : 'text-slate-400'}`}
+        onClick={() => navigate('/shop')}
       >
-        <Truck size={24} />
-        <span className="text-[10px] font-semibold">Transport</span>
+        <Store size={24} />
+        <span className="text-[10px] font-semibold">Shop</span>
       </div>
       <div 
         className={`flex flex-col items-center gap-1 cursor-pointer relative transition-colors duration-200 ${currentPath === '/profile' ? 'text-[#ff5500]' : 'text-slate-400'}`}

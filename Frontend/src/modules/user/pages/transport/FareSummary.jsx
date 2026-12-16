@@ -382,7 +382,7 @@ const FareSummary = () => {
       <div className="h-[100dvh] flex flex-col items-center justify-center p-5 text-center">
         <h2 className="text-[18px] font-bold text-slate-800 mb-2">No Booking Data</h2>
         <p className="text-[14px] text-slate-500 mb-6">Please start your booking from the Transport Home.</p>
-        <button className="bg-[#047857] text-white px-6 py-2 rounded-lg font-bold" onClick={() => navigate('/transport')}>Go Home</button>
+        <button className="bg-[#047857] text-white px-6 py-2 rounded-lg font-bold" onClick={() => navigate('/')}>Go Home</button>
       </div>
     );
   }
