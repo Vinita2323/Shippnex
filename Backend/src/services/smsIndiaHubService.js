@@ -18,6 +18,26 @@ const DEFAULT_API_URL = 'https://cloud.smsindiahub.in/vendorsms/pushsms.aspx';
 const DEFAULT_APP_NAME = 'ShippNex';
 
 /**
+ * Mock OTP mode (no real SMS, fixed OTP).
+ *  - SMS_PROVIDER_MODE=live            -> never mock (real SMS India Hub only)
+ *  - SMS_PROVIDER_MODE=mock|test|sandbox -> always mock
+ *  - not set                            -> mock only while no SMS India Hub API key is configured,
+ *                                          so adding the key automatically switches to real SMS
+ */
+export const isMockSmsMode = () => {
+  const mode = (process.env.SMS_PROVIDER_MODE || '').toLowerCase();
+  if (mode === 'live' || mode === 'production') return false;
+  if (['mock', 'test', 'sandbox'].includes(mode)) return true;
+  return !(process.env.SMS_INDIA_HUB_API_KEY || process.env.SMS_API_KEY);
+};
+
+/** The fixed OTP accepted in mock mode (6 digits, override with MOCK_OTP). */
+export const getMockOtp = () => {
+  const configured = String(process.env.MOCK_OTP || '').trim();
+  return /^\d{6}$/.test(configured) ? configured : '123456';
+};
+
+/**
  * Normalizes Indian mobile number to clean 10 digits
  * @param {string|number} phone 
  * @returns {string} 10-digit phone number
@@ -72,20 +92,19 @@ export const sendOtpSMS = async ({ phone, otp, appName = DEFAULT_APP_NAME, role 
   const templateId = process.env.SMS_INDIA_HUB_TEMPLATE_ID || DEFAULT_TEMPLATE_ID;
   const entityId = process.env.SMS_INDIA_HUB_ENTITY_ID || process.env.SMS_INDIA_HUB_PEID || process.env.DLT_PE_ID;
   const apiUrl = process.env.SMS_INDIA_HUB_API_URL || DEFAULT_API_URL;
-  const providerMode = (process.env.SMS_PROVIDER_MODE || '').toLowerCase();
 
   const messageText = formatOtpMessage(appName, otp);
   const maskedPhone = `+91-XXXXXX${cleanPhone.slice(-4)}`;
 
   // Development / Sandbox / Fallback Mode when API Key is not configured
-  if (!apiKey || providerMode === 'test' || providerMode === 'sandbox') {
+  if (isMockSmsMode()) {
     console.log(`\n========================================`);
     console.log(`[SMS INDIA HUB] [${role.toUpperCase()}] OTP Dispatch (Sandbox/Dev Mode)`);
     console.log(`  Recipient: ${maskedPhone}`);
     console.log(`  Sender ID: ${senderId}`);
     console.log(`  Template ID: ${templateId}`);
     console.log(`  Message: "${messageText}"`);
-    console.log(`  Status: Simulated delivery (Configure SMS_INDIA_HUB_API_KEY for live delivery)`);
+    console.log(`  Status: Mock mode - no SMS sent, the OTP is the fixed mock OTP (set SMS_INDIA_HUB_API_KEY for live delivery)`);
     console.log(`========================================\n`);
 
     return {
@@ -93,6 +112,11 @@ export const sendOtpSMS = async ({ phone, otp, appName = DEFAULT_APP_NAME, role 
       message: 'OTP processed successfully',
       isMock: true,
     };
+  }
+
+  if (!apiKey) {
+    console.error('[SMS INDIA HUB] SMS_PROVIDER_MODE=live but SMS_INDIA_HUB_API_KEY is not set');
+    return { success: false, message: 'SMS service is not configured. Please contact support.' };
   }
 
   // Live Gateway Request
@@ -178,6 +202,8 @@ export const sendOtpSMS = async ({ phone, otp, appName = DEFAULT_APP_NAME, role 
 };
 
 export default {
+  isMockSmsMode,
+  getMockOtp,
   normalizePhoneNumber,
   formatOtpMessage,
   sendOtpSMS,
