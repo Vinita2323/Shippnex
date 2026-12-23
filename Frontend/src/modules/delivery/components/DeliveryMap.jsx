@@ -1,5 +1,6 @@
-import React, { useEffect, useRef, useState, useCallback } from 'react';
+import React, { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { MapService } from '../../../services/MapService';
+import { calculateDistanceKm } from '../../../utils/geocodeUtils';
 
 /**
  * DeliveryMap Component
@@ -19,6 +20,7 @@ const DeliveryMap = ({
   isTransport = false,
   stops = [],
   onMapLoad,
+  onRouteInfo,
 }) => {
   const mapDivRef = useRef(null);
   const mapInstanceRef = useRef(null);
@@ -33,6 +35,13 @@ const DeliveryMap = ({
   const [activeTab, setActiveTab] = useState('auto'); // 'auto' | 'seller' | 'customer' | 'full'
   const [routeInfo, setRouteInfo] = useState(null);
   const [calculatingRoute, setCalculatingRoute] = useState(false);
+  const [routeFailed, setRouteFailed] = useState(false);
+  const onRouteInfoRef = useRef(onRouteInfo);
+  onRouteInfoRef.current = onRouteInfo;
+  const stopsRef = useRef(stops);
+  stopsRef.current = stops;
+  // Stable key so a new-but-identical stops array does not re-trigger route requests
+  const stopsKey = JSON.stringify(stops || []);
 
   // Helper to normalize coordinates
   const extractCoords = (loc) => {
@@ -47,9 +56,17 @@ const DeliveryMap = ({
     return null;
   };
 
-  const capCoords = extractCoords(captainLocation);
-  const pickCoords = extractCoords(pickupLocation);
-  const drpCoords = extractCoords(dropLocation);
+  // extractCoords returns a new object every render; keep the identity stable while the values are unchanged,
+  // otherwise every render looks like a change and the route is requested again in a loop.
+  const capRaw = extractCoords(captainLocation);
+  const pickRaw = extractCoords(pickupLocation);
+  const drpRaw = extractCoords(dropLocation);
+  const capCoords = useMemo(() => capRaw, [capRaw?.lat, capRaw?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
+  const pickCoords = useMemo(() => pickRaw, [pickRaw?.lat, pickRaw?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
+  const drpCoords = useMemo(() => drpRaw, [drpRaw?.lat, drpRaw?.lng]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The captain's GPS ticks constantly; only recalculate the road route after ~100 m of movement
+  // (or when the target / destination / stops change).
+  const lastRouteRef = useRef({ sig: '', cap: null });
 
   // Determine current active navigation target based on activeTab or delivery step
   const getActiveTarget = useCallback(() => {
@@ -287,7 +304,7 @@ const DeliveryMap = ({
       if (capCoords && pickCoords) {
         waypoints = [{ location: pickCoords, stopover: true }];
       }
-      const extraStops = (Array.isArray(stops) ? stops : [])
+      const extraStops = (Array.isArray(stopsRef.current) ? stopsRef.current : [])
         .map((s) => {
           const lat = Number(s?.lat ?? s?.latitude);
           const lng = Number(s?.lng ?? s?.longitude);
@@ -314,8 +331,16 @@ const DeliveryMap = ({
           map.setZoom(15);
         }
       }
+      onRouteInfoRef.current?.(null);
       return;
     }
+
+    const routeSig = [activeTarget, pickCoords?.lat, pickCoords?.lng, drpCoords?.lat, drpCoords?.lng, pickupAddress, dropAddress, stopsKey].join('|');
+    const last = lastRouteRef.current;
+    if (last.sig === routeSig && last.cap && capCoords && calculateDistanceKm(last.cap, capCoords) <= 0.1) {
+      return; // same route, captain barely moved: keep the current result, no new Google request
+    }
+    lastRouteRef.current = { sig: routeSig, cap: capCoords };
 
     setCalculatingRoute(true);
 
@@ -353,14 +378,20 @@ const DeliveryMap = ({
           const distKm = Math.round((totalDistanceMeters / 1000) * 10) / 10;
           const durMin = Math.ceil(totalDurationSec / 60);
 
+          setRouteFailed(false);
           setRouteInfo({
             distanceText: `${distKm} km`,
             durationText: `${durMin} mins`,
             summary: route.summary || '',
           });
+          // Report the real road distance/time so the rest of the screen shows the same numbers
+          onRouteInfoRef.current?.({ target: activeTarget, distanceKm: distKm, durationMin: durMin });
         }
       } else {
         console.warn('DirectionsService failed with status:', status);
+        setRouteInfo(null);
+        setRouteFailed(true);
+        onRouteInfoRef.current?.({ target: activeTarget, failed: true });
         // Fallback: draw straight dashed polyline if both coordinates exist
         const originCoord = extractCoords(origin);
         const destCoord = extractCoords(destination);
@@ -391,7 +422,7 @@ const DeliveryMap = ({
         }
       }
     });
-  }, [mapReady, capCoords, pickCoords, drpCoords, pickupAddress, dropAddress, activeTarget, stops]);
+  }, [mapReady, capCoords, pickCoords, drpCoords, pickupAddress, dropAddress, activeTarget, stopsKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Handle external navigation in Google Maps App
   const handleOpenGoogleMaps = () => {
@@ -522,6 +553,8 @@ const DeliveryMap = ({
               <p className="text-xs font-extrabold text-white flex items-center gap-1.5 truncate">
                 {calculatingRoute ? (
                   <span className="text-slate-400 animate-pulse">Calculating road route...</span>
+                ) : routeFailed ? (
+                  <span className="text-amber-300">Road route unavailable • distances are approximate</span>
                 ) : routeInfo ? (
                   <>
                     <span className="text-emerald-400">{routeInfo.distanceText}</span>

@@ -18,7 +18,7 @@ import {
 import { transportService } from '../../../../services/transportService';
 import RatingModal from '../../../../components/RatingModal';
 import LiveDeliveryMap from '../../components/LiveDeliveryMap';
-import { calculateDistanceKm } from '../../../../utils/geocodeUtils';
+import { calculateDistanceKm, estimateRoadKm, estimateTravelMinutes, formatDurationMins } from '../../../../utils/geocodeUtils';
 
 // Map backend status to human-readable labels
 const PHASE_COPY = {
@@ -99,6 +99,14 @@ const TransportBookingDetails = () => {
   const bookingId = location.state?.bookingId;
   const [booking, setBooking] = useState(location.state?.booking || null);
   const [loading, setLoading] = useState(!location.state?.booking);
+  // Real driving distance/time reported by the live map (same source the captain sees)
+  const [roadRoute, setRoadRoute] = useState(null);
+  const handleRouteInfo = useCallback((info) => {
+    setRoadRoute((prev) => {
+      if (prev && info && prev.destKey === info.destKey && prev.distanceKm === info.distanceKm && prev.durationMin === info.durationMin && prev.failed === info.failed) return prev;
+      return info;
+    });
+  }, []);
   const [error, setError] = useState(null);
   const [refreshing, setRefreshing] = useState(false);
   const [showRatingModal, setShowRatingModal] = useState(false);
@@ -220,8 +228,15 @@ const TransportBookingDetails = () => {
   const targetPosition = pointFrom(targetLocation);
   const pickupPosition = pointFrom(booking.pickupLocation);
   const dropPosition = pointFrom(booking.dropLocation);
-  const liveDistanceKm = calculateDistanceKm(captainPosition, targetPosition);
-  const liveEtaMin = liveDistanceKm != null ? Math.max(2, Math.round((liveDistanceKm / 25) * 60)) : null;
+  const liveStraightKm = calculateDistanceKm(captainPosition, targetPosition);
+  const targetKey = targetPosition ? `${targetPosition.lat},${targetPosition.lng}` : null;
+  const liveRoad = roadRoute && !roadRoute.failed && roadRoute.distanceKm != null && roadRoute.destKey === targetKey ? roadRoute : null;
+  // Prefer the real road route; otherwise a clearly-marked estimate from the straight-line distance
+  const liveSummary = liveRoad
+    ? ` ${liveRoad.distanceKm} km by road · about ${formatDurationMins(liveRoad.durationMin).toLowerCase()}.`
+    : liveStraightKm != null
+      ? ` About ${estimateRoadKm(liveStraightKm)} km · roughly ${formatDurationMins(estimateTravelMinutes(liveStraightKm)).toLowerCase()} (approximate).`
+      : '';
   const pickupPhotoUrls = (booking.pickupPhotos || []).map((photo) => photo.url).filter(Boolean);
   const dropPhotoUrls = [
     ...(booking.dropPhotos || []).map((photo) => photo.url),
@@ -369,7 +384,7 @@ const TransportBookingDetails = () => {
                 <h3 className="text-[14px] font-bold text-slate-800 m-0">Captain live location</h3>
                 <p className="text-[11px] text-slate-500 m-0 mt-1">
                   {headingToDrop ? 'Travelling to the drop location.' : 'Travelling to the pickup location.'}
-                  {liveDistanceKm != null ? ` ${liveDistanceKm} km · about ${liveEtaMin} min.` : ''}
+                  {liveSummary}
                 </p>
               </div>
               <span className="text-[10px] font-bold uppercase tracking-wide text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-1 rounded-full">
@@ -383,6 +398,7 @@ const TransportBookingDetails = () => {
                 destinationAddress={targetLocation?.address}
                 pickupPosition={pickupPosition}
                 dropPosition={dropPosition}
+                onRouteInfo={handleRouteInfo}
               />
             ) : (
               <p className="text-[12px] text-slate-500 bg-slate-50 rounded-xl px-3 py-3 m-0">

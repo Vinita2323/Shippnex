@@ -1,11 +1,12 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { MapService } from '../../../services/MapService';
+import { calculateDistanceKm } from '../../../utils/geocodeUtils';
 
 // Live map showing the captain's current position and the route (polyline)
 // to the customer's delivery address. Uses the same Google Maps SDK loader
 // (MapService) already used elsewhere in the app so the script is only
 // injected once.
-const LiveDeliveryMap = ({ captainPosition, destinationAddress, destinationPosition, pickupPosition, dropPosition }) => {
+const LiveDeliveryMap = ({ captainPosition, destinationAddress, destinationPosition, pickupPosition, dropPosition, onRouteInfo }) => {
   const mapDivRef = useRef(null);
   const mapRef = useRef(null);
   const captainMarkerRef = useRef(null);
@@ -13,6 +14,9 @@ const LiveDeliveryMap = ({ captainPosition, destinationAddress, destinationPosit
   const dropMarkerRef = useRef(null);
   const directionsRendererRef = useRef(null);
   const lastRouteKeyRef = useRef('');
+  const lastRouteCapRef = useRef(null);
+  const onRouteInfoRef = useRef(onRouteInfo);
+  onRouteInfoRef.current = onRouteInfo;
 
   const [mapReady, setMapReady] = useState(false);
   const [mapError, setMapError] = useState(false);
@@ -98,11 +102,17 @@ const LiveDeliveryMap = ({ captainPosition, destinationAddress, destinationPosit
     const destination = destinationPosition || destinationAddress;
     if (!destination) return;
 
-    const routeKey = `${captainPosition.lat.toFixed(4)},${captainPosition.lng.toFixed(4)}|${
-      destinationPosition ? `${destinationPosition.lat},${destinationPosition.lng}` : destinationAddress
-    }`;
-    if (routeKey === lastRouteKeyRef.current) return;
-    lastRouteKeyRef.current = routeKey;
+    const destKey = destinationPosition ? `${destinationPosition.lat},${destinationPosition.lng}` : destinationAddress;
+    // Same destination and the captain moved less than ~100 m: keep the current route, no new Google request.
+    if (
+      destKey === lastRouteKeyRef.current &&
+      lastRouteCapRef.current &&
+      calculateDistanceKm(lastRouteCapRef.current, captainPosition) <= 0.1
+    ) {
+      return;
+    }
+    lastRouteKeyRef.current = destKey;
+    lastRouteCapRef.current = captainPosition;
 
     const directionsService = new window.google.maps.DirectionsService();
     directionsService.route(
@@ -114,6 +124,17 @@ const LiveDeliveryMap = ({ captainPosition, destinationAddress, destinationPosit
       (result, status) => {
         if (status === 'OK' && directionsRendererRef.current) {
           directionsRendererRef.current.setDirections(result);
+          // Report the real road distance/time so the page shows the same numbers as the captain
+          const legs = result.routes?.[0]?.legs || [];
+          const meters = legs.reduce((sum, leg) => sum + (leg.distance?.value || 0), 0);
+          const seconds = legs.reduce((sum, leg) => sum + (leg.duration?.value || 0), 0);
+          onRouteInfoRef.current?.({
+            destKey,
+            distanceKm: Math.round((meters / 1000) * 10) / 10,
+            durationMin: Math.ceil(seconds / 60),
+          });
+        } else {
+          onRouteInfoRef.current?.({ destKey, failed: true });
         }
       }
     );

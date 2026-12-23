@@ -82,3 +82,27 @@ export const calculateDistanceKm = (loc1, loc2) => {
   const distance = R * c;
   return Math.round(distance * 10) / 10;
 };
+
+// Rough fallback used only when a real road route (Google Directions) is not available.
+// Straight-line distance underestimates driving distance, so scale it up a little.
+export const estimateRoadKm = (straightKm) => {
+  if (straightKm == null || isNaN(straightKm)) return null;
+  return Math.round(Number(straightKm) * 1.2 * 10) / 10;
+};
+
+// Approximate travel time (minutes) from a straight-line distance: slower in the city, faster on highways.
+export const estimateTravelMinutes = (straightKm) => {
+  const roadKm = estimateRoadKm(straightKm);
+  if (roadKm == null) return null;
+  const speedKmh = roadKm <= 10 ? 20 : roadKm <= 40 ? 30 : 50;
+  return Math.max(2, Math.round((roadKm / speedKmh) * 60));
+};
+
+export const formatDurationMins = (mins) => {
+  if (mins == null || isNaN(mins)) return '';
+  const total = Math.round(Number(mins));
+  if (total < 60) return `${total} MINS`;
+  const h = Math.floor(total / 60);
+  const m = total % 60;
+  return m ? `${h} H ${m} MIN` : `${h} H`;
+};

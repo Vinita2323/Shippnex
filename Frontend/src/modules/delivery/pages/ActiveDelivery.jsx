@@ -6,7 +6,7 @@ import TransportPhotoUploader from '../components/TransportPhotoUploader';
 import { captainService, returnService } from '../../../services/authService';
 import { transportService } from '../../../services/transportService';
 import RatingModal from '../../../components/RatingModal';
-import { geocodeAddress, getCurrentLocation, calculateDistanceKm } from '../../../utils/geocodeUtils';
+import { geocodeAddress, getCurrentLocation, calculateDistanceKm, estimateRoadKm, estimateTravelMinutes, formatDurationMins } from '../../../utils/geocodeUtils';
 
 const TRANSPORT_STEP_MAP = {
   SEARCHING_CAPTAIN: 1,
@@ -105,6 +105,15 @@ const ActiveDelivery = () => {
   const [dropCoords, setDropCoords] = useState(null);
   const [captainCoords, setCaptainCoords] = useState(null);
   const [loadingCoords, setLoadingCoords] = useState(false);
+  // Real driving distance/time reported by the map (Google Directions) for the route it is showing
+  const [roadRoute, setRoadRoute] = useState(null);
+  const handleRouteInfo = useCallback((info) => {
+    setRoadRoute((prev) => {
+      if (!info) return prev === null ? prev : null;
+      if (prev && prev.target === info.target && prev.distanceKm === info.distanceKm && prev.durationMin === info.durationMin && prev.failed === info.failed) return prev;
+      return info;
+    });
+  }, []);
 
   const fetchActiveDelivery = useCallback(async () => {
     setLoading(true);
@@ -854,7 +863,7 @@ const ActiveDelivery = () => {
   const returnDistanceKm = returnPending
     ? (calculateDistanceKm(captainCoords, returnCoords) ?? activeItem.returnRoute?.distanceKm)
     : null;
-  const returnEtaMin = returnDistanceKm != null ? Math.max(2, Math.round((Number(returnDistanceKm) / 25) * 60)) : activeItem.returnRoute?.estimatedDurationMin;
+  const returnEtaMin = returnDistanceKm != null ? estimateTravelMinutes(returnDistanceKm) : activeItem.returnRoute?.estimatedDurationMin;
 
   const statusBadgeText = isReturn
     ? activeItem.status
@@ -865,6 +874,20 @@ const ActiveDelivery = () => {
   // Real-time live distance calculations from Captain GPS to Pickup & Drop locations
   const distanceToSellerKm = calculateDistanceKm(captainCoords, pickupCoords);
   const distanceToCustomerKm = calculateDistanceKm(captainCoords, dropCoords);
+
+  // Prefer the real road route; otherwise fall back to a clearly-marked estimate from the straight-line distance.
+  const bannerTarget = currentStep <= 2 ? 'seller' : 'customer';
+  const roadFor = (target) => (roadRoute && roadRoute.target === target && !roadRoute.failed && roadRoute.distanceKm != null ? roadRoute : null);
+  const bannerStraightKm = bannerTarget === 'seller' ? distanceToSellerKm : distanceToCustomerKm;
+  const bannerRoad = roadFor(bannerTarget);
+  const bannerDistanceText = bannerRoad ? `${bannerRoad.distanceKm} KM` : `~${estimateRoadKm(bannerStraightKm)} KM`;
+  const bannerRouteFailed = roadRoute && roadRoute.target === bannerTarget && roadRoute.failed;
+  const bannerDistanceNote = bannerRoad ? '• by road' : bannerRouteFailed ? '• approx. (road route unavailable)' : (roadRoute && roadRoute.target !== bannerTarget) ? '• approx.' : '• approx. (road route loading)';
+  const bannerEtaText = bannerRoad ? formatDurationMins(bannerRoad.durationMin) : `~${formatDurationMins(estimateTravelMinutes(bannerStraightKm))}`;
+  const distanceBadge = (target, straightKm) => {
+    const road = roadFor(target);
+    return road ? `${road.distanceKm} km by road` : `~${estimateRoadKm(straightKm)} km away`;
+  };
 
   return (
     <div className="bg-surface font-body-md text-on-surface min-h-screen pb-24">
@@ -961,9 +984,9 @@ const ActiveDelivery = () => {
                 </span>
                 <p className="text-xs font-bold text-white m-0 flex items-center gap-1.5 mt-0.5">
                   <span className="text-base md:text-lg font-black text-white">
-                    {currentStep <= 2 ? `${distanceToSellerKm} KM` : `${distanceToCustomerKm} KM`}
+                    {bannerDistanceText}
                   </span>
-                  <span className="text-white/70 font-medium text-[11px]">• from your location</span>
+                  <span className="text-white/70 font-medium text-[11px]">{bannerDistanceNote}</span>
                 </p>
               </div>
             </div>
@@ -971,7 +994,7 @@ const ActiveDelivery = () => {
             <div className="text-right shrink-0 bg-white/10 px-3 py-1.5 rounded-xl border border-white/10">
               <span className="text-[9px] text-white/70 font-bold uppercase block">ESTIMATED TIME</span>
               <span className="text-xs md:text-sm font-black text-[#97fc43]">
-                ~{Math.max(2, Math.round(((currentStep <= 2 ? distanceToSellerKm : distanceToCustomerKm) / 25) * 60))} MINS
+                {bannerEtaText}
               </span>
             </div>
           </div>
@@ -1019,6 +1042,7 @@ const ActiveDelivery = () => {
             isReturn={isReturn}
             isTransport={isTransport}
             stops={transportStops}
+            onRouteInfo={handleRouteInfo}
           />
         </div>
 
@@ -1036,7 +1060,7 @@ const ActiveDelivery = () => {
               </div>
               {distanceToSellerKm !== null && (
                 <span className="text-[10px] font-extrabold text-emerald-800 bg-emerald-100 px-2 py-0.5 rounded-full border border-emerald-300">
-                  📍 {distanceToSellerKm} km away
+                  📍 {distanceBadge('seller', distanceToSellerKm)}
                 </span>
               )}
             </div>
@@ -1059,7 +1083,7 @@ const ActiveDelivery = () => {
               </div>
               {distanceToCustomerKm !== null && (
                 <span className="text-[10px] font-extrabold text-amber-800 bg-amber-100 px-2 py-0.5 rounded-full border border-amber-300">
-                  🏁 {distanceToCustomerKm} km away
+                  🏁 {distanceBadge('customer', distanceToCustomerKm)}
                 </span>
               )}
             </div>
