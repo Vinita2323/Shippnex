@@ -3,6 +3,7 @@ import crypto from 'crypto';
 import TransportBooking from '../models/TransportBooking.model.js';
 import VehicleType from '../models/VehicleType.model.js';
 import Captain from '../models/Captain.model.js';
+import User from '../models/User.model.js';
 import Rating from '../models/Rating.model.js';
 import CaptainNotification from '../models/CaptainNotification.model.js';
 import CaptainTransaction from '../models/CaptainTransaction.model.js';
