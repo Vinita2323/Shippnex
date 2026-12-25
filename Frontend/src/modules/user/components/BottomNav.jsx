@@ -28,6 +28,13 @@ const BottomNav = () => {
         <span className="text-[10px] font-semibold">Transport</span>
       </div>
       <div 
+        className={`flex flex-col items-center gap-1 cursor-pointer relative transition-colors duration-200 ${currentPath === '/shop' ? 'text-[#ff5500]' : 'text-slate-400'}`}
+        onClick={() => navigate('/shop')}
+      >
+        <Store size={24} />
+        <span className="text-[10px] font-semibold">Shop</span>
+      </div>
+      <div 
         className={`flex flex-col items-center gap-1 cursor-pointer relative transition-colors duration-200 ${currentPath === '/categories' ? 'text-[#ff5500]' : 'text-slate-400'}`}
         onClick={() => navigate('/categories')}
       >
@@ -52,13 +59,6 @@ const BottomNav = () => {
       >
         <ClipboardList size={24} />
         <span className="text-[10px] font-semibold">Orders</span>
-      </div>
-      <div 
-        className={`flex flex-col items-center gap-1 cursor-pointer relative transition-colors duration-200 ${currentPath === '/shop' ? 'text-[#ff5500]' : 'text-slate-400'}`}
-        onClick={() => navigate('/shop')}
-      >
-        <Store size={24} />
-        <span className="text-[10px] font-semibold">Shop</span>
       </div>
       <div 
         className={`flex flex-col items-center gap-1 cursor-pointer relative transition-colors duration-200 ${currentPath === '/profile' ? 'text-[#ff5500]' : 'text-slate-400'}`}

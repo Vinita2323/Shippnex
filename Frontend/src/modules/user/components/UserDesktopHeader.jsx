@@ -152,9 +152,9 @@ const UserDesktopHeader = () => {
 
   const navLinks = [
     { label: 'Transport', path: '/', icon: Truck },
+    { label: 'Shop', path: '/shop', icon: Store },
     { label: 'Categories', path: '/categories', icon: LayoutGrid },
     { label: 'Stores', path: '/sellers', icon: Store },
-    { label: 'Shop', path: '/shop', icon: Store },
     { label: 'Orders', path: '/orders', icon: Package },
   ];
 
